@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{PAGE_TITLE}}</title>
+<meta name="description" content="{{DEK}}">
+<meta property="og:type" content="website"><meta property="og:title" content="{{TITLE}}"><meta property="og:description" content="{{DEK}}">{{OG}}
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical newsroom graphics desk, calm and exact
+   IDEA: a seismograph drum laid under a nautical chart; the map plays, the strip records
+   PICTURE: the epicentral area drawn from coastline and road data, each quake bursting as a ring at its true place and time
+   COLOUR and TYPE: sea blue-grey, neutral grey land and roads, one signal red, one cool blue; IBM Plex Sans, tabular figures
+   LAYOUT: finding as title, map + live clock first, seismogram strip beneath, numbers and log at the side */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1214);--ink:light-dark(#15181b,#e9ecee);--mute:light-dark(#5c656d,#98a2aa);
+--sea:light-dark(#d6e6ec,#132830);--land:light-dark(#ecebe8,#232426);--coast:light-dark(#8f8f8f,#5c5e61);--road:light-dark(#bfbfbf,#45474b);
+--street:light-dark(#d6d6d3,#323437);--shield:light-dark(#f7f7f6,#2c2e31);--red:light-dark(#d1271c,#ff5b47);--blue:light-dark(#2b5f9e,#7fb0ff);
+--rule:light-dark(#dfe3e6,#273036);--panel:light-dark(#f5f7f8,#161b1e);--glass:light-dark(rgb(255 255 255/.8),rgb(15 18 20/.8))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 10px;text-wrap:balance;font-weight:700}
+.dek{color:var(--mute);margin:0;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;margin-top:22px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.map{position:relative;aspect-ratio:1.15;background:var(--sea);border-radius:6px;overflow:hidden;touch-action:none;cursor:grab}
+.map.drag{cursor:grabbing}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.hud{position:absolute;left:8px;top:8px;max-width:calc(100% - 76px);pointer-events:none;background:var(--glass);padding:6px 10px;border-radius:6px}
+.hud .lbl{font-size:13px;font-weight:500;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clock{font-size:clamp(28px,4.2vw,46px);font-weight:700;line-height:1.05}
+.clock small{font-size:15px;font-weight:500;color:var(--mute);margin-left:6px}
+.count{font-size:14px;color:var(--mute)}
+.latest{position:absolute;left:12px;right:12px;bottom:30px;font-size:14px;pointer-events:none}
+.latest span{background:var(--glass);padding:2px 6px;border-radius:4px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.latest b{color:var(--red)}
+.credit{position:absolute;left:0;right:0;bottom:0;height:22px;display:flex;align-items:center;justify-content:flex-end;
+padding:0 10px;font-size:11px;color:var(--mute);background:var(--glass);white-space:nowrap;overflow:hidden;pointer-events:none}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:44px;padding:0;font-size:22px;font-weight:700;background:var(--bg)}
+.views{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.views button{font-size:15px}.views button[aria-pressed=true]{border-color:var(--ink);font-weight:700}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+button,select{font:inherit;font-size:16px;min-height:44px;border-radius:6px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);padding:0 14px;cursor:pointer}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700;min-width:96px}
+button:focus-visible,select:focus-visible,input:focus-visible,.strip:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+label.tog{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px}
+label.tog input{width:20px;height:20px;accent-color:var(--red)}
+.strip{position:relative;height:150px;margin-top:16px;cursor:pointer}
+.strip svg{position:absolute;inset:0;width:100%;height:100%}
+.cap{font-size:13px;color:var(--mute);margin:6px 0 0}
+.key{display:inline-flex;align-items:center;gap:6px;margin-right:14px}.key i{width:10px;height:10px;border-radius:50%;display:inline-block}
+h2{font-size:20px;margin:0 0 10px}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;margin:0 0 22px;font-size:15px}
+.kv dt{color:var(--mute)}.kv dd{margin:0;text-align:right;font-weight:500;white-space:nowrap}
+.bars{margin:0 0 22px}.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2.5em;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.bar i{display:block;height:12px;background:var(--red);border-radius:2px;opacity:.85}
+.bar span:last-child{text-align:right}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--rule)}th{color:var(--mute);font-weight:500}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.big td{font-weight:700}
+.note{font-size:14px;color:var(--mute);max-width:80ch}
+.note a{color:inherit}
+body.capture .zoom{display:none}
+[hidden]{display:none!important}
+.pick{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin-top:18px;padding:14px;border:1px solid var(--rule);border-radius:6px;background:var(--panel)}
+.pick label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:500;color:var(--mute)}
+.pick label.wide{flex:1 1 220px}.pick label.mm{width:9em}
+.pick label.tog{flex-direction:row;color:var(--ink);font-weight:400}
+.pick input:not([type=checkbox]),.pick select{font:inherit;font-size:16px;min-height:44px;border-radius:6px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);padding:0 10px;width:100%}
+.pick input:disabled{opacity:.5}
+.msg{flex-basis:100%;margin:0;font-size:15px;color:var(--ink);min-height:1.2em}.msg:empty{display:none}.msg.bad{color:var(--red);font-weight:500;padding:8px 10px;border:1px solid var(--red);border-radius:6px;background:var(--bg)}
+</style></head><body>
+<header class="band wrap" style="padding-bottom:0">
+<h1 id="title">{{TITLE}}</h1>
+<p class="dek" id="dek">{{DEK}}</p>
+<form class="pick" id="pick" aria-label="Choose an area and dates">
+  <label class="wide">Area<select id="area"></select></label>
+  <label class="wide" id="custwrap" hidden>Point or box<input id="cust" placeholder="47.61,-122.33  or  W,S,E,N" autocomplete="off"></label>
+  <label>Start<input type="datetime-local" id="t0" required></label>
+  <label>End<input type="datetime-local" id="t1"></label>
+  <label class="tog"><input type="checkbox" id="now"> Up to now</label>
+  <label class="mm">Min. magnitude<input type="number" id="minm" step="0.1" min="-1" max="9" placeholder="any"></label>
+  <button class="primary" id="load">Load</button>
+  <button type="button" id="reset" hidden>Original replay</button>
+  <p class="msg" id="msg" role="status"></p>
+</form>
+</header>
+<main class="band wrap" style="padding-top:0">
+<div class="grid">
+<section aria-label="Animated map">
+  <div class="map" id="map"><svg id="mapsvg" role="img" aria-label="Map of the epicentral area with earthquake locations"></svg>
+    <div class="hud" id="hud"><div class="lbl" id="lbl"></div><div class="clock" id="clock">--:--<small id="tzab"></small></div><div class="count" id="count"></div></div>
+    <div class="latest" id="latest"></div>
+    <div class="credit" id="credit"></div>
+    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div></div>
+  <div class="views" role="group" aria-label="Map view" id="views"></div>
+  <div class="ctrl">
+    <button class="primary" id="play">Play</button>
+    <button id="restart">Restart</button>
+    <select id="speed" aria-label="Playback speed">
+      <option value="20">20× real time</option><option value="100">100×</option>
+      <option value="300" selected>300×</option><option value="1200">1,200×</option><option value="6000">6,000×</option></select>
+    <label class="tog"><input type="checkbox" id="skip" checked> Skip quiet gaps</label>
+  </div>
+  <div class="strip" id="strip" tabindex="0" aria-label="Magnitude over time; click to jump"><svg id="stripsvg"></svg></div>
+  <p class="cap"><span class="key"><i style="background:var(--red)"></i><span id="kred">The sequence</span></span><span class="key" id="kblue"><i style="background:var(--blue)"></i>Other quakes in the area</span><br>
+  Magnitude over time; the dashed line with the small triangle marks the replay’s current time. Click or drag on the strip to jump; arrow keys step event by event. Scroll, pinch or use + and − to zoom the map, drag to pan. With gaps skipped, any stretch longer than four minutes with no quakes plays as four minutes.</p>
+</section>
+<aside>
+  <h2>The sequence so far</h2><dl class="kv" id="kv"></dl>
+  <h2>By size</h2><div class="bars" id="bands"></div>
+  <h2 id="rateh">Aftershocks per hour</h2><div class="bars" id="rate"></div>
+  <h2>Latest events</h2>
+  <table><thead><tr><th>Time</th><th class="n">Mag</th><th class="n">Depth</th></tr></thead><tbody id="log"></tbody></table>
+</aside>
+</div>
+<p class="note" id="foot"></p>
+</main>
+<script>
+{
+const D0=/*__DATA__*/null, TZ=D0.tz;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(t,sec)=>new Date(t*1000).toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric',minute:'2-digit',second:sec?'2-digit':undefined});
+const tzAbbr=t=>new Date(t*1000).toLocaleTimeString('en-US',{timeZone:TZ,timeZoneName:'short'}).split(' ').pop();
+const dayKey=t=>new Date(t*1000).toLocaleDateString('en-US',{timeZone:TZ});
+const dayFmt=t=>new Date(t*1000).toLocaleDateString('en-US',{timeZone:TZ,weekday:'short',month:'short',day:'numeric'});
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CAP=240, ASPECT=1.15;
+let D,S,EV,MAIN,MI,TMAIN,T,t0,tEnd,MULTI,VIEWS,B0,BA0,B1,BA1,kx,cx,cy,span,W=0,H=0,capture=false;
+let v=0,playing=false,last=0,speed=300,lastIdx=-2,V=[];
+
+/* ---- switch the page to a data set (the built one, or one loaded from USGS) ---- */
+function use(d){
+  D=d;S=d.stats;EV=d.ev;MAIN=d.main_id;MI=EV.findIndex(e=>e[6]===MAIN);TMAIN=d.main_t;
+  T=EV.map(e=>e[0]);t0=d.t_start;tEnd=d.t_end;MULTI=dayKey(t0)!==dayKey(tEnd-1);
+  [B0,BA0,B1,BA1]=d.bbox;kx=Math.cos((BA0+BA1)/2*Math.PI/180);
+  VIEWS=d.views;[,cx,cy,span]=VIEWS[d.default_view];
+  texts();buildV($('skip').checked);v=0;lastIdx=-2;
+  if(playing)setPlay(false);
+  drawBase();drawStrip()}
+
+function texts(){
+  if(D.title){$('title').textContent=D.title;$('dek').textContent=D.dek;document.title=D.page_title}
+  $('lbl').textContent=D.label;
+  $('tzab').textContent=tzAbbr(TMAIN);
+  $('kred').textContent=`The sequence (within ${D.cluster_km} km)`;
+  $('kblue').style.display=D.n_other?'':'none';
+  const ml=D.main_label||'Mainshock';
+  if(!EV.length){$('kv').innerHTML=`<dt>Quakes loaded</dt><dd>none yet</dd>`;$('bands').innerHTML='';$('rate').innerHTML='';$('rateh').textContent='';$('log').innerHTML='';
+    $('foot').innerHTML=`${esc(D.credit)}. Made with <a href="https://github.com/stuartcooley/quakecast">quakecast</a>.`;
+    $('views').innerHTML=VIEWS.map((v,i)=>`<button type="button" data-v="${i}">${esc(v[0])}</button>`).join('');
+    document.querySelectorAll('#views button').forEach((b,i)=>b.onclick=()=>{[,cx,cy,span]=VIEWS[i];drawBase()});return}
+  const kv=[[ml,`M${S.main_mag.toFixed(2)} · ${fmt(TMAIN)}${MULTI?' '+dayFmt(TMAIN):''}`],['Depth',`${S.main_dep.toFixed(1)} km (${(S.main_dep/1.609).toFixed(1)} mi)`]];
+  if(S.big_mag!=null)kv.push(['Largest aftershock',`M${S.big_mag.toFixed(1)} · ${fmt(S.big_t)}${MULTI?' '+dayFmt(S.big_t):''}`],[`${ml} minus largest aftershock`,`${S.bath.toFixed(2)} (Båth’s law expects ≈1.2)`]);
+  if(S.b!=null)kv.push([`b-value, M${S.mc.toFixed(1)}+ (${S.b_n} events)`,`${S.b.toFixed(2)} (typical ≈1.0)`]);
+  kv.push(['Data through',D.asof]);
+  $('kv').innerHTML=kv.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+  const bmax=Math.max(1,...S.bands.map(b=>b[1]));
+  $('bands').innerHTML=S.bands.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><span><i style="width:${v/bmax*100}%"></i></span><span>${v}</span></div>`).join('');
+  $('rateh').textContent=S.rate_title||`Aftershocks per ${S.rate_unit.toLowerCase()}`;
+  const rmax=Math.max(1,...S.rate);
+  $('rate').innerHTML=S.rate.map((v,i)=>`<div class="bar"><span>${esc(S.rate_labels?S.rate_labels[i]:S.rate_unit+' '+(i+1))}</span><span><i style="width:${v/rmax*100}%"></i></span><span>${v}</span></div>`).join('');
+  $('foot').innerHTML=`${esc(ml)}: <a href="${esc(D.event_url)}">USGS event page</a>. ${esc(D.credit)}. Statistics count only events within ${D.cluster_km} km of the ${esc(ml.toLowerCase())}. Magnitudes and locations are preliminary until reviewed by seismologists. Made with <a href="https://github.com/stuartcooley/quakecast">quakecast</a>.`;
+  $('views').innerHTML=VIEWS.map((v,i)=>`<button type="button" data-v="${i}">${esc(v[0])}</button>`).join('');
+  document.querySelectorAll('#views button').forEach((b,i)=>b.onclick=()=>{[,cx,cy,span]=VIEWS[i];drawBase()})}
+
+/* ---- virtual timeline: optionally compress quiet gaps ---- */
+function buildV(skip){let vv=0,prev=t0;V=T.map(t=>{const g=t-prev;vv+=skip?Math.min(g,CAP):g;prev=t;return vv});
+  const g=tEnd-(T.length?T[T.length-1]:t0);V.end=(V.length?V[V.length-1]:0)+(skip?Math.min(g,CAP):g)}
+function seg(x,xs,ys,x0,y0,x1,y1){const X=[x0,...xs,x1],Y=[y0,...ys,y1];
+  for(let i=1;i<X.length;i++)if(x<=X[i])return Y[i-1]+(x-X[i-1])*(Y[i]-Y[i-1])/((X[i]-X[i-1])||1);return y1}
+const realOf=vv=>seg(vv,V,T,0,t0,V.end,tEnd), virtOf=t=>seg(t,T,V,t0,0,tEnd,V.end);
+
+/* ---- map view: centre lon/lat and lon span ---- */
+const latSpan=()=>span*kx*H/W;
+function clampView(){span=Math.max(.02,Math.min(span,B1-B0,(BA1-BA0)*W/H/kx));
+  const hl=span/2,ha=latSpan()/2;cx=Math.max(B0+hl,Math.min(B1-hl,cx));cy=Math.max(BA0+ha,Math.min(BA1-ha,cy))}
+const px=lon=>(lon-cx+span/2)/span*W, py=lat=>(cy+latSpan()/2-lat)/latSpan()*H;
+const unpx=x=>cx-span/2+x/W*span, unpy=y=>cy+latSpan()/2-y/H*latSpan();
+const zf=()=>Math.min(1.7,Math.max(.4,Math.sqrt(.3/span)))*Math.min(1,W/700+.25);
+const rad=m=>Math.max(3.5,1.3*Math.pow(1.75,m)*zf());
+let base='';
+function drawBase(){const s=$('mapsvg');W=s.clientWidth;H=s.clientHeight;if(!W||!D)return;clampView();
+  const pth=l=>'M'+l.map(([x,y])=>px(x).toFixed(1)+','+py(y).toFixed(1)).join('L');
+  const land=D.land.map(p=>pth(p)+'Z').join('');
+  const zs=Math.min(1.6,Math.max(.7,Math.sqrt(.3/span))), rw=[0,1.9,1.3,.8,.55,.35].map(w=>w*zs);
+  const showRank=span<.05?5:span<.1?4:span<.25?3:2;
+  let rd='';for(const [r,n,l] of D.roads)if(r<=showRank)rd+=`<path d="${pth(l)}" fill="none" stroke="${r>3?'var(--street)':'var(--road)'}" stroke-width="${rw[r].toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  /* collision-checked labels: HUD, zoom buttons and bottom bars are reserved */
+  const hud=$('hud'),boxes=[[0,0,hud.offsetWidth+14,hud.offsetHeight+14],[W-64,0,W,110],[0,H-58,W,H]];
+  const hit=b=>boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]);
+  const fs=W<520?11:13;let shields='',lbl='';
+  let nl=0;const maxL=W<520?6:14;
+  for(const [n,la,lo] of D.places){if(nl>=maxL)break;const x=px(lo),y=py(la);if(x<4||x>W-4||y<4||y>H-4)continue;
+    const w=n.length*fs*.56+8,b=[x-4,y-fs,x+w,y+6];if(b[2]>W-4||hit(b))continue;boxes.push(b);nl++;
+    lbl+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.5" fill="var(--mute)"/><text x="${(x+6).toFixed(1)}" y="${(y+4).toFixed(1)}" font-size="${fs}" fill="var(--mute)" paint-order="stroke" stroke="var(--land)" stroke-width="3">${esc(n)}</text>`}
+  let ns=0;const maxS=Math.round(W/45);
+  for(const [r,n,l] of [...D.roads].sort((a,b)=>a[0]-b[0])){if(ns>=maxS)break;if(r>2||!/^\d+$/.test(n))continue;
+    const vis=l.map(([a,b])=>[px(a),py(b)]).filter(([x,y])=>x>20&&x<W-20&&y>20&&y<H-20);if(!vis.length)continue;
+    const [x,y]=vis[Math.floor(vis.length/2)],w=n.length*7+10,b=[x-w/2-8,y-12,x+w/2+8,y+12];
+    if(hit(b))continue;boxes.push(b);ns++;
+    shields+=`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><rect x="${-w/2}" y="-9" width="${w}" height="18" rx="4" fill="var(--shield)" stroke="var(--road)"/><text y="4" font-size="11" font-weight="500" text-anchor="middle" fill="var(--mute)">${esc(n)}</text></g>`}
+  const kmW=W/(span*111.32*kx),nice=[.5,1,2,5,10,20,50,100,200,500].find(k=>k*kmW>W*.12)||500,sbar=nice*kmW;
+  base=`<path d="${land}" fill="var(--land)"/>${rd}<path d="${land}" fill="none" stroke="var(--coast)" stroke-width="1.1"/>${shields}${lbl}`+
+   `<g transform="translate(14,${H-(W<520?78:64)})"><line x1="0" x2="${sbar.toFixed(1)}" stroke="var(--ink)" stroke-width="2"/><text x="${(sbar/2).toFixed(1)}" y="-6" font-size="12" text-anchor="middle" fill="var(--ink)">${nice} km</text></g>`;
+  $('credit').textContent=W>=820?D.credit:W>=480?D.credit_mid:D.credit_short;
+  document.querySelectorAll('#views button').forEach((b,i)=>b.setAttribute('aria-pressed',String(VIEWS[i][3]===span&&VIEWS[i][1]===cx&&VIEWS[i][2]===cy)));
+  frame(true)}
+const star=(x,y,r)=>{let d='';for(let i=0;i<16;i++){const a=-Math.PI/2+i*Math.PI/8,rr=r*[1,.4,.71,.4][i%4];d+=(i?'L':'M')+(x+rr*Math.cos(a)).toFixed(1)+','+(y+rr*Math.sin(a)).toFixed(1)}return d+'Z'};
+
+/* ---- strip drawing ---- */
+let SW=0,SH=0;const sx=t=>30+(t-t0)/(tEnd-t0)*(SW-40), sy=m=>SH-22-(m/Math.max(5.5,(S.main_mag||0)+.5))*(SH-34);
+let stripBase='';
+function drawStrip(){const s=$('stripsvg');SW=s.clientWidth;SH=s.clientHeight;if(!SW||!D)return;
+  let g='';const top=Math.floor(Math.max(5.5,(S.main_mag||0)+.5));
+  for(let m=1;m<=top;m++)g+=`<line x1="30" x2="${SW-10}" y1="${sy(m)}" y2="${sy(m)}" stroke="var(--rule)"/><text x="24" y="${sy(m)+4}" font-size="12" text-anchor="end" fill="var(--mute)">${m}</text>`;
+  const hrs=(tEnd-t0)/3600,maxT=SW<520?4:8,step=[1,2,3,6,12,24,48,72,168,336,720,2160,4380,8760].find(h=>hrs/h<=maxT)||8760;
+  const lab=t=>step>=24||fmt(t)==='12:00 AM'?new Date(t*1000).toLocaleDateString('en-US',{timeZone:TZ,month:'short',day:'numeric',year:step>=2160?'numeric':undefined}):fmt(t).replace(':00','');
+  for(let h=t0;h<tEnd;h+=3600*step)g+=`<text x="${sx(h)}" y="${SH-5}" font-size="12" text-anchor="middle" fill="var(--mute)">${esc(lab(h))}</text>`;
+  stripBase=g;frame(true)}
+
+/* ---- playback ---- */
+function idxAt(t){let i=-1;while(i+1<T.length&&T[i+1]<=t)i++;return i}
+function frame(force){if(!W||!SW||!D)return;const t=realOf(v),i=idxAt(t),rings=(playing||capture)&&!reduce;
+  let g='';for(let k=0;k<=i;k++){const e=EV[k];if(k===MI)continue;const x=px(e[2]),y=py(e[1]);if(x<-40||x>W+40||y<-40||y>H+40)continue;
+    const r=rad(e[4]),col=e[7]?'var(--red)':'var(--blue)';
+    const age=(v-V[k])/speed, fresh=Math.max(0,1-age/2.5);
+    const op=(e[7]?.35+.65*Math.max(fresh,k>=i-2?.7:0):.9).toFixed(2);
+    g+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${col}" fill-opacity="${op}" stroke="var(--bg)" stroke-width=".8"/>`;
+    if(rings&&age<1.6){const rr=r*(1+age*5);g+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rr.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${(2.2*(1-age/1.6)+.3).toFixed(2)}" stroke-opacity="${(1-age/1.6).toFixed(2)}"/>`}}
+  if(MI>=0&&i>=MI){const e=EV[MI],x=px(e[2]),y=py(e[1]),age=(v-V[MI])/speed;
+    if(rings&&age<2.4)for(const d of [0,.5,1]){const a=age-d;if(a>0&&a<1.4)g+=`<circle cx="${x}" cy="${y}" r="${(12+a*90*zf()).toFixed(1)}" fill="none" stroke="var(--red)" stroke-width="${(3*(1-a/1.4)+.3).toFixed(2)}" stroke-opacity="${(1-a/1.4).toFixed(2)}"/>`}
+    g+=`<path d="${star(x,y,Math.max(11,rad(e[4])*1.1))}" fill="var(--red)" stroke="var(--bg)" stroke-width="1.5"/>`}
+  $('mapsvg').innerHTML=base+g;
+  let st='';for(let k=0;k<EV.length;k++){const e=EV[k],on=k<=i;
+    st+=`<line x1="${sx(e[0]).toFixed(1)}" x2="${sx(e[0]).toFixed(1)}" y1="${sy(0)}" y2="${sy(e[4]).toFixed(1)}" stroke="${on?(e[7]?'var(--red)':'var(--blue)'):'var(--coast)'}" stroke-width="${e[4]>=3?2:1.2}" stroke-opacity="${on?1:.55}"/>`}
+  const hx=+sx(Math.min(t,tEnd)).toFixed(1);
+  $('stripsvg').innerHTML=stripBase+st+`<line x1="${hx}" x2="${hx}" y1="10" y2="${sy(0)+4}" stroke="var(--mute)" stroke-width="1" stroke-dasharray="3 3"/><path d="M${hx-5},2L${hx+5},2L${hx},9Z" fill="var(--mute)"/>`;
+  $('clock').firstChild.nodeValue=fmt(t,true)+' ';
+  $('tzab').textContent=MULTI?`${tzAbbr(t)} · ${dayFmt(t)}`:tzAbbr(t);
+  if(i!==lastIdx||force){lastIdx=i;
+    const n=i+1,a=EV.slice(0,n).filter(e=>e[7]&&e[0]>TMAIN).length;
+    $('count').textContent=`${n} of ${EV.length} quakes · ${a} aftershocks`;
+    $('latest').innerHTML=i>=0?`<span>Latest: <b>M${EV[i][4].toFixed(1)}</b> · ${esc(EV[i][5])} · ${EV[i][3].toFixed(1)} km deep</span>`:`<span>${esc(new Date(t0*1000).toLocaleString('en-US',{timeZone:TZ,month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}: no quakes yet</span>`;
+    $('log').innerHTML=EV.slice(Math.max(0,n-8),n).reverse().map(e=>`<tr class="${e[4]>=(S.main_mag||0)-1.5?'big':''}"><td>${esc(fmt(e[0],true))}${MULTI?' · '+esc(dayFmt(e[0]).replace(/^\w+, /,'')):''}${e[7]?'':' · '+esc(e[5].replace(/^.* of /,''))}</td><td class="n">${e[4].toFixed(2)}</td><td class="n">${e[3].toFixed(1)} km</td></tr>`).join('')||'<tr><td colspan="3">No events yet</td></tr>'}}
+function loop(ts){if(!playing)return;const dt=last?(ts-last)/1000:0;last=ts;v+=dt*speed;
+  if(v>=V.end){v=V.end;playing=false;$('play').textContent='Play';frame(true);return}
+  frame();requestAnimationFrame(loop)}
+function setPlay(p){playing=p;$('play').textContent=p?'Pause':'Play';if(p){if(v>=V.end)v=0;last=0;requestAnimationFrame(loop)}else frame(true)}
+$('play').onclick=()=>setPlay(!playing);
+$('restart').onclick=()=>{v=0;frame(true);if(!playing)setPlay(true)};
+$('speed').onchange=e=>{speed=+e.target.value};
+$('skip').onchange=e=>{const t=realOf(v);buildV(e.target.checked);v=virtOf(t);frame(true)};
+const seek=ev=>{const r=$('strip').getBoundingClientRect(),t=t0+(ev.clientX-r.left-30)/(r.width-40)*(tEnd-t0);v=Math.max(0,Math.min(V.end,virtOf(t)));frame(true)};
+let drag=false;$('strip').onpointerdown=e=>{drag=true;seek(e)};addEventListener('pointermove',e=>drag&&seek(e));addEventListener('pointerup',()=>drag=false);
+$('strip').onkeydown=e=>{const i=idxAt(realOf(v));
+  if(e.key==='ArrowRight'&&i<EV.length-1){v=V[i+1];frame(true);e.preventDefault()}
+  if(e.key==='ArrowLeft'&&i>=0){v=i>0?V[i-1]:0;frame(true);e.preventDefault()}};
+
+/* ---- zoom and pan ---- */
+function zoomAt(f,x,y){const lo=unpx(x),la=unpy(y);span*=f;clampView();cx+=lo-unpx(x);cy+=la-unpy(y);drawBase()}
+$('zin').onclick=()=>zoomAt(1/1.6,W/2,H/2);$('zout').onclick=()=>zoomAt(1.6,W/2,H/2);
+const map=$('map');
+map.addEventListener('wheel',e=>{e.preventDefault();const r=map.getBoundingClientRect();zoomAt(Math.exp(e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+const ptr=new Map();let pinch=0;
+map.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;map.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);map.classList.add('drag');
+  if(ptr.size===2){const [a,b]=[...ptr.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+map.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const p=ptr.get(e.pointerId),r=map.getBoundingClientRect();
+  if(ptr.size===1){cx-=(e.clientX-p[0])/W*span;cy+=(e.clientY-p[1])/H*latSpan();ptr.set(e.pointerId,[e.clientX,e.clientY]);drawBase();return}
+  ptr.set(e.pointerId,[e.clientX,e.clientY]);const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+  if(pinch)zoomAt(pinch/d,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top);pinch=d});
+const up=e=>{ptr.delete(e.pointerId);pinch=0;if(!ptr.size)map.classList.remove('drag')};
+map.addEventListener('pointerup',up);map.addEventListener('pointercancel',up);
+
+/* ================= choose area and dates, load live from USGS ================= */
+const AREAS=D0.areas||[], WC=D0.wc;
+const tzParts=t=>Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(new Date(t*1000)).map(p=>[p.type,p.value]));
+const tzOffset=t=>{const p=tzParts(t);return (Date.UTC(+p.year,p.month-1,+p.day,+p.hour%24,+p.minute,+p.second)/1000)-Math.floor(t)};
+function toInput(t){const p=tzParts(t);return `${p.year}-${p.month}-${p.day}T${String(+p.hour%24).padStart(2,'0')}:${p.minute}`}
+function fromInput(s){const m=/^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(s||'');if(!m)return null;
+  const guess=Date.UTC(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0))/1000;let t=guess-tzOffset(guess);return guess-tzOffset(t)}
+const km=(a,b,c,d)=>{const r=Math.PI/180,h=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 12742*Math.asin(Math.sqrt(h))};
+function fitAspect(b){const h0=b[3]-b[1];b=[b[0],b[1]-.10*h0,b[2],b[3]+.24*h0];
+  const k=Math.cos((b[1]+b[3])/2*Math.PI/180),w=(b[2]-b[0])*k,h=b[3]-b[1];
+  if(w<h*ASPECT){const p=(h*ASPECT-w)/k/2;return [b[0]-p,b[1],b[2]+p,b[3]]}const p=(w/ASPECT-h)/2;return [b[0],b[1]-p,b[2],b[3]+p]}
+const inBox=(b,x,y,p=0)=>x>=b[0]-p&&x<=b[2]+p&&y>=b[1]-p&&y<=b[3]+p;
+const within=(a,b)=>a[0]>=b[0]-1e-6&&a[1]>=b[1]-1e-6&&a[2]<=b[2]+1e-6&&a[3]<=b[3]+1e-6;
+
+/* area menu */
+$('area').innerHTML=`<option value="map">This page’s map</option><option value="view">The map as you’ve zoomed it now</option>`+
+  (WC?`<optgroup label="West Coast areas">${AREAS.map(([k,n])=>`<option value="${esc(k)}">${esc(n[0].toUpperCase()+n.slice(1))}</option>`).join('')}</optgroup>`:'')+
+  `<option value="custom">Custom: point or box…</option>`;
+$('area').onchange=()=>{const k=$('area').value;$('custwrap').hidden=k!=='custom';
+  const a=AREAS.find(x=>x[0]===k);if(a&&!$('minm').value){const [w,s,e,n]=a[2];if((e-w)>4||(n-s)>4)$('minm').value='2.5'}
+  if(k==='custom'){$('cust').focus();say('Type a point or a box, then press Load.')}else load()};
+$('now').onchange=()=>{$('t1').disabled=$('now').checked};
+$('t0').value=toInput(D0.t_start);$('t1').value=toInput(D0.t_end);
+const say=(m,bad)=>{$('msg').textContent=m;$('msg').classList.toggle('bad',!!bad)};
+
+function pickArea(){const k=$('area').value;
+  if(k==='map')return {sel:D0.sel||D0.bbox,name:D0.area_name||'the area on this map',own:true};
+  if(k==='view'){const ha=latSpan()/2;return {sel:[cx-span/2,cy-ha,cx+span/2,cy+ha],name:'the area shown'}}
+  const a=AREAS.find(x=>x[0]===k);if(a)return {sel:a[2],name:a[1]};
+  const n=$('cust').value.split(',').map(s=>parseFloat(s.trim()));
+  if(n.length===2&&n.every(isFinite)){const d=60/111.32,dl=d/Math.cos(n[0]*Math.PI/180);return {sel:[n[1]-dl,n[0]-d,n[1]+dl,n[0]+d],name:'the selected area'}}
+  if(n.length===4&&n.every(isFinite)&&n[0]<n[2]&&n[1]<n[3])return {sel:n,name:'the selected area'};
+  throw new Error('For a custom area, type a point as LAT,LON (for example 47.61,-122.33) or a box as WEST,SOUTH,EAST,NORTH.')}
+
+function spanText(a,b){const f=(t,o)=>new Date(t*1000).toLocaleDateString('en-US',Object.assign({timeZone:TZ},o));
+  const m0=f(a,{month:'short'}),m1=f(b,{month:'short'}),y0=f(a,{year:'numeric'}),y1=f(b,{year:'numeric'}),d0=f(a,{day:'numeric'}),d1=f(b,{day:'numeric'});
+  if(dayKey(a)===dayKey(b))return `${m0}. ${d0}, ${y1}`;
+  if(y0!==y1)return `${m0}. ${d0}, ${y0} – ${m1}. ${d1}, ${y1}`;
+  return m0===m1?`${m0}. ${d0}–${d1}, ${y1}`:`${m0}. ${d0} – ${m1}. ${d1}, ${y1}`}
+const when=t=>`${fmt(t)} ${new Date(t*1000).toLocaleDateString('en-US',{timeZone:TZ,weekday:'short',month:'short',day:'numeric',year:'numeric'})}`;
+
+function statsFor(rows,main,start,end){
+  const clu=rows.filter(e=>e[7]),after=clu.filter(e=>e[0]>main[0]);
+  const o={n:clu.length,n_after:after.length,main_mag:main[4],main_dep:main[3]};
+  if(after.length){const big=after.reduce((a,b)=>b[4]>a[4]?b:a);Object.assign(o,{big_mag:big[4],big_t:big[0],bath:Math.round((main[4]-big[4])*100)/100})}
+  const bands=[['M6+',6,99],['M5–5.9',5,6],['M4–4.9',4,5],['M3–3.9',3,4],['M2–2.9',2,3],['under M2',-9,2]].map(([n,lo,hi])=>[n,clu.filter(e=>e[4]>=lo&&e[4]<hi).length]);
+  while(bands.length&&!bands[0][1])bands.shift();o.bands=bands;
+  const mags=after.map(e=>e[4]);
+  if(mags.length>=30){const c=new Map();for(const m of mags){const k=(Math.floor(m*10+1e-9)/10).toFixed(1);c.set(k,(c.get(k)||0)+1)}
+    let best=null;for(const [k,n] of c)if(best===null||n>c.get(best))best=k;
+    const mc=Math.round((+best+.2)*10)/10,m2=mags.filter(m=>m>=mc);
+    if(m2.length>=30)Object.assign(o,{b:Math.round(Math.LOG10E/(m2.reduce((s,x)=>s+x,0)/m2.length-(mc-.005))*100)/100,mc,b_n:m2.length})}
+  if(end-start<=36*3600){const n=Math.max(1,Math.ceil((end-start)/3600));o.rate=Array(n).fill(0);
+    for(const e of rows)o.rate[Math.min(n-1,Math.floor((e[0]-start)/3600))]++;
+    o.rate_labels=o.rate.map((_,i)=>fmt(start+i*3600).replace(':00',''));o.rate_unit='Hour';o.rate_title='Quakes per hour (whole area)'}
+  else{const days=[];for(let t=start;t<=end;t+=3600){const k=dayKey(t);if(days[days.length-1]!==k)days.push(k)}
+    o.rate=days.map(()=>0);for(const e of rows){const i=days.indexOf(dayKey(e[0]));if(i>=0)o.rate[i]++}
+    o.rate_labels=days.map(k=>new Date(k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).replace(',',''));
+    if(days.length>62){const wk=[],wl=[];for(let i=0;i<days.length;i+=7){wk.push(o.rate.slice(i,i+7).reduce((a,b)=>a+b,0));wl.push('Wk of '+o.rate_labels[i].replace(/^\w+ /,''))}o.rate=wk;o.rate_labels=wl;o.rate_unit='Week';o.rate_title='Quakes per week (whole area)'}
+    else{o.rate_unit='Day';o.rate_title='Quakes per day (whole area)'}}
+  return o}
+
+function autoViews(cl,b){const lons=cl.map(e=>e[2]),lats=cl.map(e=>e[1]);
+  const x=(Math.min(...lons)+Math.max(...lons))/2,y=(Math.min(...lats)+Math.max(...lats))/2,k=Math.cos(y*Math.PI/180);
+  const ext=Math.max(Math.max(...lons)-Math.min(...lons),(Math.max(...lats)-Math.min(...lats))/k*1.15),tight=Math.max(.06,ext*1.8),full=b[2]-b[0],mid=Math.min(full*.6,Math.max(tight*2.8,.25));
+  return [['Whole area',(b[0]+b[2])/2,(b[1]+b[3])/2,full],['Largest quake',x,y,mid],['Close-up',x,y,tight]]}
+
+function mapFor(A){const own=A.own||(!WC)||within(fitAspect(A.sel),D0.bbox),bbox=A.own?D0.bbox:fitAspect(A.sel);
+  if(own)return {bbox,land:D0.land,roads:D0.roads,places:D0.places};
+  return {bbox,land:WC.land.filter(r=>r.some(([x,y])=>inBox(bbox,x,y,.5))),roads:WC.roads.filter(r=>r[2].some(([x,y])=>inBox(bbox,x,y,.2))),places:WC.places.filter(p=>inBox(bbox,p[2],p[1]))}}
+
+/* show the chosen area right away, with no quakes, when they can't be loaded */
+function showEmpty(A,start,end,why){const M=mapFor(A),b=M.bbox,sp=spanText(start,end);
+  use(Object.assign({},D0,M,{views:[['Whole area',(b[0]+b[2])/2,(b[1]+b[3])/2,b[2]-b[0]]],default_view:0,t_start:start,t_end:end,
+    main_id:null,main_t:start,ev:[],stats:{n:0,n_after:0,main_mag:0,main_dep:0,bands:[],rate:[]},n_other:0,main_label:'Largest quake',
+    label:`${A.name[0].toUpperCase()+A.name.slice(1)} · ${sp}`,asof:'',event_url:'',
+    title:`${A.name[0].toUpperCase()+A.name.slice(1)}, ${sp}`,page_title:`Quake replay · ${A.name}`,dek:why}));
+  $('reset').hidden=false}
+
+async function load(ev){if(ev)ev.preventDefault();let A,start,end;
+  try{
+    A=pickArea();start=fromInput($('t0').value);end=$('now').checked?Date.now()/1000:fromInput($('t1').value);
+    const mm=$('minm').value===''?null:parseFloat($('minm').value);
+    if(start==null||end==null)throw new Error('Enter a start and an end date and time.');
+    if(end<=start)throw new Error('The end has to be after the start.');
+    const iso=t=>new Date(t*1000).toISOString().slice(0,19);
+    const q=new URLSearchParams({format:'geojson',minlongitude:A.sel[0].toFixed(4),minlatitude:A.sel[1].toFixed(4),maxlongitude:A.sel[2].toFixed(4),maxlatitude:A.sel[3].toFixed(4),
+      starttime:iso(start),endtime:iso(end),orderby:'time-asc',limit:20000});
+    if(mm!=null&&isFinite(mm))q.set('minmagnitude',mm);
+    say('Loading from USGS…');$('load').disabled=true;
+    let j;
+    try{const r=await fetch('https://earthquake.usgs.gov/fdsnws/event/1/query?'+q);
+      if(r.status===204){j={features:[]}}else if(!r.ok){throw new Error(r.status===400?'USGS turned the request down. Try a shorter window or a higher minimum magnitude.':`USGS answered with error ${r.status}.`)}else j=await r.json()}
+    catch(e){if(e instanceof TypeError)throw new Error('Couldn’t reach USGS. Loading live data works when this page is opened from your computer or your own website; some previews (including inside claude.ai) block outside connections.');throw e}
+    const rows=j.features.filter(f=>f.properties.mag!=null).map(f=>[Math.round(f.properties.time/10)/100,f.geometry.coordinates[1],f.geometry.coordinates[0],f.geometry.coordinates[2]??0,f.properties.mag,f.properties.place||'',f.id,0]).sort((a,b)=>a[0]-b[0]);
+    if(!rows.length)throw new Error('USGS has no quakes for that area and window. Try a wider area, a longer window or a lower minimum magnitude.');
+    const main=rows.reduce((a,b)=>b[4]>a[4]?b:a);
+    for(const e of rows)e[7]=km(e[1],e[2],main[1],main[2])<=D0.cluster_km?1:0;
+    const M=mapFor(A),bbox=M.bbox;
+    const tEndNew=Math.max(end,rows[rows.length-1][0]+60),S2=statsFor(rows,main,start,tEndNew),cl=rows.filter(e=>e[7]);
+    const minTxt=mm!=null&&isFinite(mm)?` of M${mm} or larger`:'',sp=spanText(start,tEndNew);
+    const live=tEndNew>=Date.now()/1000-2*86400;
+    use(Object.assign({},D0,M,{views:autoViews(cl,bbox),default_view:0,t_start:start,t_end:tEndNew,
+      main_id:main[6],main_t:main[0],ev:rows,stats:S2,n_other:rows.length-cl.length,main_label:'Largest quake',
+      label:`${A.name[0].toUpperCase()+A.name.slice(1)} · ${sp}`,
+      asof:`${fmt(tEndNew)} ${tzAbbr(tEndNew)}, ${new Date(tEndNew*1000).toLocaleDateString('en-US',{timeZone:TZ,month:'short',day:'numeric'})}`,
+      event_url:`https://earthquake.usgs.gov/earthquakes/eventpage/${main[6]}`,
+      title:`${rows.length.toLocaleString('en-US')} earthquake${rows.length===1?'':'s'} in ${A.name}, ${sp}`,
+      page_title:`Quake replay · ${A.name}`,
+      dek:`Every cataloged quake${minTxt} in ${A.name} from ${when(start)} to ${when(tEndNew)}, replayed at its true location and time. The largest (M${main[4].toFixed(1)}, ${main[5]}) and the quakes within ${D0.cluster_km} km of it are in red.`+(live?' Still developing: magnitudes are preliminary and small events are still being added.':'')}));
+    say(`Loaded ${rows.length.toLocaleString('en-US')} quake${rows.length===1?'':'s'} from USGS. Press Play.`+(rows.length>=20000?' That is USGS’s limit for one request, so some are missing: raise the minimum magnitude or shorten the window.':''));
+    $('reset').hidden=false}
+  catch(e){say(e.message,true);
+    if(A&&start!=null&&end!=null&&end>start)showEmpty(A,start,end,e.message)}
+  finally{$('load').disabled=false;$('msg').scrollIntoView({block:'nearest'})}}
+$('pick').onsubmit=load;
+$('reset').onclick=()=>{use(D0);$('reset').hidden=true;say('Back to the replay this page was built with.')};
+
+const roMap=new ResizeObserver(drawBase);roMap.observe($('mapsvg'));
+const roStrip=new ResizeObserver(drawStrip);roStrip.observe($('stripsvg'));
+use(D0);
+
+/* hook used by `quakecast gif` to render exact frames */
+window.QuakeReplay={duration:()=>V.end,setSpeed:s=>{speed=s},
+  capture:(on)=>{capture=on;document.body.classList.toggle('capture',on);drawBase()},
+  render:(vv)=>{v=Math.max(0,Math.min(V.end,vv));frame(true)}};
+}
+</script>
+</body></html>
