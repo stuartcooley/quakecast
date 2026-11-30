@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quakecast"
+version = "0.1.0"
+description = "Replay earthquake sequences as time-compressed animated maps: one self-contained HTML page, plus a GIF"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Stuart Cooley" }]
+requires-python = ">=3.10"
+dependencies = [
+    "timezonefinder>=6",
+    "geonamescache>=2",
+]
+
+[project.optional-dependencies]
+# full-resolution GSHHG coastline and the West Coast map for the in-page area picker
+hires = ["basemap>=1.4", "basemap-data-hires"]
+# animated GIF and poster rendering (then run: playwright install chromium)
+gif = ["playwright>=1.40", "pillow>=10"]
+all = ["quakecast[hires,gif]"]
+
+[project.scripts]
+quakecast = "quakecast.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/stuartcooley/quakecast"
+Example = "https://stuartcooley.github.io/quake-replay/"
+
+[tool.setuptools]
+packages = ["quakecast"]
+
+[tool.setuptools.package-data]
+quakecast = ["template.html"]
