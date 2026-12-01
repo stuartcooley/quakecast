@@ -1,0 +1,107 @@
+# "Build replay" button: Actions tab → Build replay → Run workflow.
+# Builds a quakecast page from USGS data and publishes it to https://<user>.github.io/quakecast/
+# One-time setup: Settings → Pages → Source: "GitHub Actions".
+name: Build replay
+
+on:
+  workflow_dispatch:
+    inputs:
+      event:
+        description: "USGS event ID (e.g. ci41581136). Leave blank to use an area instead."
+        required: false
+        default: ""
+      where:
+        description: "Or an area: preset (bay-area, los-angeles, california ...), LAT,LON, or WEST,SOUTH,EAST,NORTH"
+        required: false
+        default: ""
+      start:
+        description: "Start date, e.g. 2026-11-22 (required with an area; optional with an event)"
+        required: false
+        default: ""
+      end:
+        description: "End date, e.g. 2026-11-29 (blank = now)"
+        required: false
+        default: ""
+      min_mag:
+        description: "Minimum magnitude (blank = all; 2.5 is good for big areas)"
+        required: false
+        default: ""
+      region:
+        description: "Headline wording, e.g. under Santa Monica Bay (optional)"
+        required: false
+        default: ""
+      gif:
+        description: "Also make an animated GIF (adds about 2 minutes)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install quakecast
+        run: |
+          pip install ".[hires]"
+          if [ "${{ inputs.gif }}" = "true" ]; then
+            pip install ".[gif]"
+            playwright install --with-deps chromium
+          fi
+
+      - name: Build the page
+        env:
+          EVENT: ${{ inputs.event }}
+          WHERE: ${{ inputs.where }}
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+          MIN_MAG: ${{ inputs.min_mag }}
+          REGION: ${{ inputs.region }}
+        run: |
+          mkdir -p site
+          args=(build -o site/index.html)
+          [ -n "$EVENT" ]   && args+=(--event "$EVENT")
+          [ -n "$WHERE" ]   && args+=("--where=$WHERE")
+          [ -n "$START" ]   && args+=(--start "$START")
+          [ -n "$END" ]     && args+=(--end "$END")
+          [ -n "$MIN_MAG" ] && args+=(--min-mag "$MIN_MAG")
+          [ -n "$REGION" ]  && args+=(--region "$REGION")
+          if [ -z "$EVENT" ] && [ -z "$WHERE" ]; then
+            echo "::error::Fill in either an event ID or an area."
+            exit 1
+          fi
+          quakecast "${args[@]}"
+          # home-screen icon for phones
+          cp quakecast-icon.png site/apple-touch-icon.png
+          sed -i 's#</title>#</title><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="quakecast">#' site/index.html
+
+      - name: Make the GIF
+        if: ${{ inputs.gif }}
+        run: quakecast gif site/index.html -o site/replay.gif --poster site/poster.png
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
