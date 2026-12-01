@@ -20,6 +20,14 @@ Either way it downloads the catalog from USGS and draws its own base map (coastl
 - **Sequence statistics:** counts by magnitude, Båth's law gap, Gutenberg–Richter b-value with an estimated completeness magnitude, and aftershocks per hour (or quakes per day for an area replay).
 - **Ready to share.** Every frame carries a credit line, `quakecast gif` renders an animated GIF and a poster image, and `--site-url` adds social-preview tags.
 
+## Run it on GitHub (no install)
+
+1. Open this repo's **Actions** tab, choose **Build replay**, then **Run workflow**.
+2. Fill in **either** a USGS event ID **or** an area (a preset such as `bay-area`, a point `LAT,LON`, or a box `WEST,SOUTH,EAST,NORTH`) with a start date. End date, minimum magnitude, headline wording and a GIF are optional.
+3. Press the green **Run workflow** button. About 3 minutes later, the page is live at **[stuartcooley.github.io/quakecast](https://stuartcooley.github.io/quakecast/)**. Each run replaces the previous page.
+
+In a fork, first set **Settings → Pages → Source** to **GitHub Actions**.
+
 ## Install
 
 You need Python 3.10 or newer.
